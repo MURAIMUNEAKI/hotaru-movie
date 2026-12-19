@@ -1,0 +1,7 @@
+{
+  "name": "hotaru-movie",
+  "version": "1.0.0",
+  "private": true,
+  "scripts": {"start": "node movie.cjs"},
+  "dependencies": {"@napi-rs/canvas":"0.1.100","@ffmpeg-installer/ffmpeg":"1.1.0"}
+}
