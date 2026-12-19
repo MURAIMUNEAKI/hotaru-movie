@@ -8,7 +8,9 @@ const {tag,title,scenes}=JSON.parse(fs.readFileSync(script,'utf8').replace(/^\uF
 const out=path.resolve(args[1]||'out'),silent=args.includes('--silent')
 const ff=process.env.FFMPEG||require('@ffmpeg-installer/ffmpeg').path
 const online=args.includes('--edge')
-const py=process.env.PYTHON||(process.platform==='win32'?'python':'python3')
+const localPython=path.join(__dirname,".venv",process.platform==="win32"?"Scripts/python.exe":"bin/python")
+const py=process.env.PYTHON||(fs.existsSync(localPython)?localPython:null)||(process.platform==='win32'?'python':'python3')
+if(process.env.HOTARU_FONT)GlobalFonts.registerFromPath(process.env.HOTARU_FONT,"Noto Sans JP")
 const face=GlobalFonts.families.find(f=>/Noto Sans (CJK )?JP|Yu Gothic|Meiryo|Hiragino (Sans|Kaku)/i.test(f.family))
 if(!face)throw Error('日本語フォント Noto Sans JP をインストールしてください')
 function check(s,n){if(typeof s!=='string'||!s.trim()||[...s].length>n||/[\r\n]/.test(s))throw Error('文字数を確認（最大'+n+'） '+s)}
@@ -61,7 +63,7 @@ function paint(img,i,caption,cover=false){
  }
  return canvas.toBuffer('image/png')
 }
-const fps=10,rate=24000,chunk=rate*2/fps
+const fps=10,coverFrames=Math.round(0.2*fps),rate=24000,chunk=rate*2/fps
 function voice(i,s,recording){
  if(silent)return Buffer.alloc(chunk*Math.max(25,Math.ceil([...s].length*1.65)))
  const audio=recording?path.resolve(path.dirname(script),recording):path.join(tmp,i+(online?'.mp3':'.wav'))
@@ -79,13 +81,13 @@ async function main(){
  const sound=scenes.map(([p,h,s,a],i)=>voice(i,s,a))
  if(!silent&&!online&&scenes.some(row=>!row[3]))fs.writeFileSync(dest('credits.txt'),'音声合成 HTS Voice Mei / MMDAgent Project Team, Nagoya Institute of Technology (CC BY 3.0) https://www.mmdagent.jp/ https://creativecommons.org/licenses/by/3.0/ 音量調整済み\n')
  const raw=path.join(tmp,'speech.raw')
- fs.writeFileSync(raw,Buffer.concat([Buffer.alloc(chunk*10),...sound]))
+ fs.writeFileSync(raw,Buffer.concat([Buffer.alloc(chunk*coverFrames),...sound]))
  const enc=spawn(ff,['-hide_banner','-loglevel','error','-y','-f','image2pipe','-vcodec','png','-framerate','10','-i','pipe:0','-f','s16le','-ar','24000','-ac','1','-i',raw,'-c:v','libx264','-threads','4','-preset','veryfast','-crf','18','-pix_fmt','yuv420p','-r','30','-c:a','aac','-b:a','96k','-movflags','+faststart',dest('short.mp4')],{stdio:['pipe','ignore','inherit']})
  const exited=once(enc,'close')
  const frame=async b=>{if(!enc.stdin.write(b))await once(enc.stdin,'drain')}
- let start=10,srt=''
+ let start=coverFrames,srt=''
  try{
-  for(let j=0;j<10;j++)await frame(cover)
+  for(let j=0;j<coverFrames;j++)await frame(cover)
   for(const [i,[p,h,s]] of scenes.entries()){
    const open=[2,3].includes(p)?2:1
    const a=paint(await pic(p,open),i,s),b=paint(await pic(p,3-open),i,s)
