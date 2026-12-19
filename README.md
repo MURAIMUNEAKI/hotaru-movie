@@ -1,45 +1,48 @@
-# ほたる動画 ｜ hotaru-movie
+# ほたる動画メーカー
 
-「ほたる動画をつくって」で、ほたるの顔が入ったショート動画とサムネイルをまとめて作れます。参考にした [解説動画の作成メーカー](https://digital-supporter.net/mirai-ai/movie-maker/) の手順を、縦型動画向けにまとめました。
+「ほたる動画をつくって」で、顔入りの縦型ショート動画とサムネイルを作ります。声は **A（HTS Voice Mei・標準）**。冒頭の **0.2秒（30fpsで6フレーム）** はサムネイルを表示し、本編の映像と音声、字幕が同時に始まります。
 
-## 初回にコピーする文
+## 初回だけコピーして依頼
 
-パソコンでファイル操作とコマンド実行ができる Codex または Claude Code に貼ってください。
+コマンド実行とインターネット接続が可能な Claude Code、Codex、Gemini CLI で使います。
 
 ```text
-https://github.com/MURAIMUNEAKI/hotaru-movie を開き、README.md に沿って「hotaru-movie」スキルを取り込んで。動作確認で、ほたる動画をつくって。
+https://github.com/MURAIMUNEAKI/hotaru-movie を開き、README.md の手順で、今使っている環境に「hotaru-movie」スキルを取り込んで。必要なソフトも準備し、ほたる動画をつくって。
 ```
 
-## 2回目から
+次回からは資料や記事のURLを添えて「ほたる動画をつくって」と頼みます。自動選択されなければ「hotaru-movie スキルで」と指定してください。
 
-資料や記事のURLを添えて「ほたる動画をつくって」と頼みます。題材がないときは、同梱の作例を使います。
+## AIへの導入手順
 
-> このイベント案内で、ほたる動画をつくって。初めて参加する人向けに30秒で。
+1. 作業用の新しいフォルダに git clone https://github.com/MURAIMUNEAKI/hotaru-movie.git で取得。Git がないときは [ZIP](https://github.com/MURAIMUNEAKI/hotaru-movie/archive/refs/heads/main.zip) を展開。既存の作業は上書きしない。
+2. Python 3.11 または 3.12 と venv、pip を確認し、足りなければ利用環境で許可された方法で取得する。必要に応じて python を python3 や py -3.12 に読み替える。
+3. 展開したフォルダで利用中の環境に合うコマンドを一つ実行する。
+
+| 利用環境 | 初回のコマンド | 登録先 |
+|---|---|---|
+| Claude Code | `python hotaru.py --install claude` | ~/.claude/skills/hotaru-movie |
+| Codex | `python hotaru.py --install codex` | ~/.agents/skills/hotaru-movie |
+| Gemini CLI | `python hotaru.py --install gemini` | ~/.agents/skills/hotaru-movie |
+| 同じPCで上記すべて | `python hotaru.py --install all` | 上記2か所 |
+
+4. 登録先の [SKILL.md](SKILL.md) を読み、登録先で `python hotaru.py demo.json out` を実行して動作を確認。現セッションで認識されない場合は、新しいセッションで利用する。更新は新しい配布版で同じ導入コマンドを実行する。以前 git clone で登録した場合はローカル変更を確認し、クリーンな同一配布元ならそのフォルダで git pull --ff-only の後に python hotaru.py --setup を実行する。
+
+## ChatGPT・Gemini のブラウザ版
+
+URLを貼るだけで永続登録されるわけではありません。ChatGPTで「スキル」のアップロードが使える場合は、上のZIPを展開し、フォルダ名を hotaru-movie にして再圧縮し、スキルの追加からアップロードしてください。登録と動画の実行は別です。実行には外部パッケージ取得、Python、Node.js、ファイル操作が可能な環境が必要です。実行できない場合は ChatGPT で台本を作り、Codex などの対応環境に渡してください。Gemini は Gemini CLI での利用を想定しています。
+
+## 動画の作り方
+
+- 直接使う場合は展開先で `python hotaru.py demo.json out`。標準のセットアップも自動で行います。準備だけなら `python hotaru.py --setup`、静止画だけなら `python hotaru.py demo.json out --cover`。
+- 初回はネット接続と書き込み権限が必要です。Node.js 20以上と npm がなければ仮想環境に導入。音声合成、Canvas、FFmpeg、Remotion、日本語フォントを確認し、不足分を取得します。標準の描画は Canvas と FFmpeg を使い、Remotion 本体は拡張用に用意します。Remotion Studio・Chromium は標準出力には使いません。
+- [台本例](demo.json) の各場面は「ポーズ番号、見出し、読み上げ文」の順。録音を使う場合は末尾に音声ファイルのパスを追加します。
+- 透過WebPは pose1.json〜pose5.json に各2枚、計10枚を格納。指さし、考える、案内、会釈、ガッツポーズの順です。
 
 | ファイル | 内容 |
 |---|---|
-| short.mp4 | 縦1080×1920、30fps。冒頭1秒に表紙、日本語ナレーションと字幕付き |
-| thumbnail.png | 指さしの笑顔と2行のタイトルを組み合わせた縦型サムネ |
-| captions.srt | 場面ごとの字幕 |
-| credits.txt | 標準音声のクレジット。公開時は説明欄に添えてください |
+| short.mp4 | 1080×1920、30fps、音声・字幕付き |
+| thumbnail.png | 顔入りの縦型サムネイル |
+| captions.srt | 字幕 |
+| credits.txt | 標準音声の表記。公開時は説明欄に添えてください |
 
-## AIによる導入手順
-
-このリポジトリ全体が一つのスキルです。取り込みを依頼されたら、Codex では ~/.agents/skills/hotaru-movie、Claude Code では ~/.claude/skills/hotaru-movie に git clone https://github.com/MURAIMUNEAKI/hotaru-movie.git で取得してください。既存フォルダは上書きせず、同じ配布元で変更がなければ git pull --ff-only で更新します。[SKILL.md](SKILL.md) を読んで初期設定を進めてください。認識に再起動が必要な場合も、今の依頼分はファイルを直接読んで実行できます。
-
-## 手動テスト
-
-Node.js 20以上、Python 3.11または3.12、日本語フォントが必要です。仮想環境を有効にして以下を実行します。必要に応じて環境変数 PYTHON に Python のパスを、FFMPEG に FFmpeg のパスを指定できます。
-
-```sh
-npm ci
-python -m pip install pyopenjtalk-plus==0.4.1.post11
-node movie.cjs demo.json out
-```
-
-[台本例](demo.json) の各場面は「ポーズ番号、見出し、読み上げ文」の順です。末尾に録音ファイルのパスを追加するとその音声を使います。ポーズ1〜5は指さし、考える、案内、感謝、ガッツポーズ。pose1.json〜pose5.json に各2枚の透過WebPを格納しています。感謝の場面は終わりに一度会釈します。
-
-- サムネのみは末尾に `--cover`、無音確認は `--silent`。
-- 標準音声は初期設定後にローカルで生成します。任意で edge-tts をインストールして `--edge` を付けると、原稿を外部の音声合成サービスに送って読み上げます。
-- 標準音声は HTS Voice Mei / MMDAgent Project Team, Nagoya Institute of Technology（[CC BY 3.0](https://creativecommons.org/licenses/by/3.0/)）です。本人の声を複製する機能はありません。
-- 生成した動画を本人の実際の発言と誤認させないようにし、公開に必要な権利を確認してください。
+標準音声は HTS Voice Mei / MMDAgent Project Team, Nagoya Institute of Technology（[CC BY 3.0](https://creativecommons.org/licenses/by/3.0/)）です。本人の音声を複製する機能はありません。本人の実際の発言と誤認されないよう、公開前に原稿や素材の権利を確認してください。
