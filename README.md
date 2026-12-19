@@ -36,7 +36,7 @@ URLを貼るだけで永続登録されるわけではありません。ChatGPT�
 - 直接使う場合は展開先で `python hotaru.py demo.json out`。標準のセットアップも自動で行います。準備だけなら `python hotaru.py --setup`、静止画だけなら `python hotaru.py demo.json out --cover`。
 - 初回はネット接続と書き込み権限が必要です。Node.js 20以上と npm がなければ仮想環境に導入。音声合成、Canvas、FFmpeg、Remotion、日本語フォントを確認し、不足分を取得します。標準の描画は Canvas と FFmpeg を使い、Remotion 本体は拡張用に用意します。Remotion Studio・Chromium は標準出力には使いません。
 - [台本例](demo.json) の各場面は「ポーズ番号、見出し、読み上げ文」の順。録音を使う場合は末尾に音声ファイルのパスを追加します。
-- 透過WebPは pose1.json〜pose5.json に各2枚、計10枚を格納。指さし、考える、案内、会釈、ガッツポーズの順です。
+- 透過WebPは pose1.json〜pose5.json に各2枚、計10枚を格納。口元の追加パーツは movie.cjs に内蔵。指さし、考える、案内、会釈、ガッツポーズの順です。胸に手を当てた場面では、声に合わせて口を開閉してから一度だけ会釈します。
 
 | ファイル | 内容 |
 |---|---|
