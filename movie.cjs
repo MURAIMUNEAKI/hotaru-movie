@@ -4,7 +4,7 @@ const {once}=require('node:events')
 const {createCanvas,loadImage,GlobalFonts}=require('@napi-rs/canvas')
 const args=process.argv.slice(2)
 const script=path.resolve(args[0]||path.join(__dirname,'demo.json'))
-const {tag,title,scenes}=JSON.parse(fs.readFileSync(script,'utf8').replace(/^\uFEFF/,''))
+const {tag,title,scenes,readings={}}=JSON.parse(fs.readFileSync(script,'utf8').replace(/^\uFEFF/,''))
 const out=path.resolve(args[1]||'out'),silent=args.includes('--silent')
 const ff=process.env.FFMPEG||require('@ffmpeg-installer/ffmpeg').path
 const online=args.includes('--edge')
@@ -64,6 +64,22 @@ function paint(img,i,caption,cover=false){
  return canvas.toBuffer('image/png')
 }
 const fps=10,coverFrames=Math.round(0.2*fps),rate=24000,chunk=rate*2/fps
+// Pronunciation overrides affect synthesized speech only. Match longer phrases first.
+if(!readings || typeof readings!=='object' || Array.isArray(readings))throw Error('readings は表記と読みの辞書にしてください')
+const rules=Object.entries(readings).sort(([a],[b])=>b.length-a.length)
+for(const [from,to] of rules){check(from,42);check(to,180)}
+function narration(text){
+ let spoken=''
+ for(let i=0;i<text.length;){
+  const rule=rules.find(([from])=>text.startsWith(from,i))
+  if(rule){spoken+=rule[1];i+=rule[0].length;continue}
+  if(/^給料日の方(?=も|は|が|に|を|へ|々|です|、|。|$)/.test(text.slice(i))){
+   spoken+='給料日のかた';i+='給料日の方'.length;continue
+  }
+  spoken+=text[i++]
+ }
+ return spoken
+}
 function voice(i,s,recording){
  if(silent)return Buffer.alloc(chunk*Math.max(25,Math.ceil([...s].length*1.65)))
  const audio=recording?path.resolve(path.dirname(script),recording):path.join(tmp,i+(online?'.mp3':'.wav'))
@@ -244,7 +260,7 @@ async function main(){
  const cover=paint(await pic(1,1),0,'',true)
  fs.writeFileSync(dest('thumbnail.png'),cover)
  if(args.includes('--cover'))return
- const sound=scenes.map(([p,h,s,a],i)=>voice(i,s,a))
+ const sound=scenes.map(([p,h,s,a],i)=>voice(i,narration(s),a))
  if(!silent&&!online&&scenes.some(row=>!row[3]))fs.writeFileSync(dest('credits.txt'),'音声合成 HTS Voice Mei / MMDAgent Project Team, Nagoya Institute of Technology (CC BY 3.0) https://www.mmdagent.jp/ https://creativecommons.org/licenses/by/3.0/ 音量調整済み\n')
  const raw=path.join(tmp,'speech.raw')
  fs.writeFileSync(raw,Buffer.concat([Buffer.alloc(chunk*coverFrames),...sound]))
