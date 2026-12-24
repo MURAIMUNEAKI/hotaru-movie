@@ -3,7 +3,7 @@ import argparse, base64, hashlib, json, os, shutil, subprocess, sys, venv
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent
-FILES = ['SKILL.md','README.md','hotaru.py','movie.cjs','voice.py','package.json',
+FILES = ['SKILL.md','README.md','hotaru.py','movie.cjs','lipsync.cjs','lipsync.py','voice.py','package.json',
          'package-lock.json','demo.json'] + [f'pose{i}.json' for i in range(1,6)]
 TARGETS = {'claude':'.claude', 'codex':'.agents', 'gemini':'.agents'}
 WIN = os.name == 'nt'

@@ -61,9 +61,9 @@ function paint(img,i,caption,cover=false){
   const step=940/scenes.length
   scenes.forEach((_,k)=>box(60+k*step,78,step-7,11,5,k<=i?yellow:'#ffffff44'))
  }
- return canvas.toBuffer('image/png')
+ return Buffer.from(c.getImageData(0,0,1080,1920).data.buffer)
 }
-const fps=10,coverFrames=Math.round(0.2*fps),rate=24000,chunk=rate*2/fps
+const fps=30,coverFrames=Math.round(0.2*fps),rate=24000,chunk=rate*2/fps
 // Pronunciation overrides affect synthesized speech only. Match longer phrases first.
 if(!readings || typeof readings!=='object' || Array.isArray(readings))throw Error('readings は表記と読みの辞書にしてください')
 const rules=Object.entries(readings).sort(([a],[b])=>b.length-a.length)
@@ -86,7 +86,7 @@ function voice(i,s,recording){
  if(!recording)run(py,online?['-m','edge_tts','--voice','ja-JP-NanamiNeural','--text',s,'--write-media',audio]:[path.join(__dirname,'voice.py'),s,audio],{timeout:60000})
  const pcm=run(ff,['-loglevel','error','-i',audio,'-ac','1','-ar','24000','-f','s16le','-'],{maxBuffer:8000000})
  if(!pcm.length)throw Error('音声が空です')
- return Buffer.concat([pcm,Buffer.alloc(chunk*4-pcm.length%chunk)])
+ return Buffer.concat([pcm,Buffer.alloc(chunk*12-pcm.length%chunk)])
 }
 const time=t=>new Date(t*1000/fps).toISOString().slice(11,23).replace('.',',')
 const mouthPatch=[
@@ -258,13 +258,13 @@ async function talkingFace(closed,opened){
 async function main(){
  const pic=async (p,j)=>loadImage(Buffer.from(require('./pose'+p+'.json')[j-1],'base64'))
  const cover=paint(await pic(1,1),0,'',true)
- fs.writeFileSync(dest('thumbnail.png'),cover)
+ fs.writeFileSync(dest('thumbnail.png'),canvas.toBuffer('image/png'))
  if(args.includes('--cover'))return
  const sound=scenes.map(([p,h,s,a],i)=>voice(i,narration(s),a))
  if(!silent&&!online&&scenes.some(row=>!row[3]))fs.writeFileSync(dest('credits.txt'),'音声合成 HTS Voice Mei / MMDAgent Project Team, Nagoya Institute of Technology (CC BY 3.0) https://www.mmdagent.jp/ https://creativecommons.org/licenses/by/3.0/ 音量調整済み\n')
  const raw=path.join(tmp,'speech.raw')
  fs.writeFileSync(raw,Buffer.concat([Buffer.alloc(chunk*coverFrames),...sound]))
- const enc=spawn(ff,['-hide_banner','-loglevel','error','-y','-f','image2pipe','-vcodec','png','-framerate','10','-i','pipe:0','-f','s16le','-ar','24000','-ac','1','-i',raw,'-c:v','libx264','-threads','4','-preset','veryfast','-crf','18','-pix_fmt','yuv420p','-r','30','-c:a','aac','-b:a','96k','-movflags','+faststart',dest('short.mp4')],{stdio:['pipe','ignore','inherit']})
+ const enc=spawn(ff,['-hide_banner','-loglevel','error','-y','-f','rawvideo','-pix_fmt','rgba','-s','1080x1920','-framerate',String(fps),'-i','pipe:0','-f','s16le','-ar','24000','-ac','1','-i',raw,'-c:v','libx264','-threads','4','-preset','veryfast','-crf','18','-pix_fmt','yuv420p','-r','30','-c:a','aac','-b:a','96k','-movflags','+faststart',dest('short.mp4')],{stdio:['pipe','ignore','inherit']})
  const exited=once(enc,'close')
  const frame=async b=>{if(!enc.stdin.write(b))await once(enc.stdin,'drain')}
  let start=coverFrames,srt=''
@@ -279,16 +279,17 @@ async function main(){
    const pcm=sound[i],n=pcm.length/chunk
    srt+=(i+1)+'\n'+time(start)+' --> '+time(start+n)+'\n'+s+'\n\n'
    start+=n
+   const mouth=require('./lipsync.cjs')(p,b,a)
+   const motion=JSON.parse(run(py,[path.join(__dirname,'lipsync.py')],{input:pcm,maxBuffer:8000000}))
+   if(motion.length!==n)throw Error('音声と口形のフレーム数が一致しません')
    for(let j=0;j<n;j++){
-    let sum=0
-    for(let k=j*chunk;k<(j+1)*chunk;k+=2)sum+=Math.abs(pcm.readInt16LE(k))
-    const talking=!silent&&sum/(chunk/2)>220&&j%4!==3
-    await frame(bow&&j>=n-4&&j<n-1?bow:talking?a:b)
+    const nod=bow&&j>=n-12&&j<n-3
+    await frame(nod?bow:mouth(...motion[j]))
    }
   }
  }finally{enc.stdin.end()}
  if((await exited)[0]!==0)throw Error('エンコード失敗')
  fs.writeFileSync(dest('captions.srt'),srt)
- console.log(out,start/fps+'秒',silent?'無音プレビュー':'音声付き')
+ console.log(out,(start/fps).toFixed(2)+'秒',silent?'無音プレビュー':'音声付き')
 }
 main().catch(e=>{console.error(e);process.exitCode=1}).finally(()=>fs.rmSync(tmp,{recursive:true,force:true}))
